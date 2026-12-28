@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arduino spektrofotometer</title>
+
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: white;
+    color: black;
+    overflow-x: hidden;
+}
+button { font-family: inherit; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* uvodna stran */
+#firstPage {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    z-index: 1000;
+    position: fixed;
+    inset: 0;
+    background: white;
+    padding: 20px;
+}
+.welcome-content { display: flex; flex-direction: column; align-items: center; gap: 25px; }
+.welcome-content h1 { font-size: 50px; font-weight: 500; }
+.welcome-content h2 { font-size: 23px; font-weight: 400; }
+.welcome-hint { font-size: 17px; color: #666; max-width: 520px; }
+.welcome-buttons { display: flex; gap: 25px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+.welcome-buttons button {
+    width: 250px; height: 70px;
+    background: #dedede; border: none; border-radius: 15px;
+    font-size: 20px; cursor: pointer;
+}
+.welcome-buttons button:hover:not(:disabled) { background: #858686; color: white; }
+.link-btn { background: none; border: none; color: #666; text-decoration: underline; font-size: 16px; cursor: pointer; }
+
+/* zgornja vrstica */
+header {
+    width: 100%; height: 85px;
+    background: #858686;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 3.5%;
+}
+.logo { color: white; font-size: 30px; font-weight: 500; white-space: nowrap; }
+nav { display: flex; align-items: center; gap: 14px; }
+nav button {
+    height: 40px; padding: 0 16px;
+    background: #dedede; border: none; border-radius: 12px;
+    font-size: 18px; font-weight: 450; white-space: nowrap; cursor: pointer;
+}
+nav button:hover:not(:disabled) { background: #c9c9c9; }
+.conn { color: white; font-size: 15px; white-space: nowrap; margin-left: 8px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #ccc; margin-right: 7px; }
+.dot.on { background: #7cfc9a; }
+
+/* statusna vrstica */
+#statusBar { margin: 20px 3.5% 0; min-height: 26px; font-size: 18px; color: #444; }
+#statusBar.err { color: #c62828; }
+
+/* sredina */
+main {
+    display: grid;
+    grid-template-columns: 350px minmax(320px, 1fr) 314px;
+    gap: 30px;
+    padding: 20px 3.5% 40px 0;
+    align-items: start;
+}
+
+/* levo */
+.modes { display: flex; flex-direction: column; gap: 27px; padding-top: 10px; }
+.mode {
+    width: 310px; height: 80px;
+    border: none; border-radius: 0 24px 24px 0;
+    background: #dedede;
+    font-size: 32px; font-weight: 400;
+    cursor: pointer;
+    transition: width .15s;
+}
+.mode.active { background: #858686; color: white; width: 350px; }
+.mode:hover { background: #c9c9c9; width: 350px; }
+.mode.active:hover { background: #858686; }
+
+/* graf */
+.graph-panel h3 { font-size: 20px; font-weight: 500; margin-bottom: 10px; }
+.graph-box { position: relative; height: 420px; }
+#graphNote { margin-top: 10px; font-size: 18px; color: #444; min-height: 24px; }
+
+/* desno */
+.measurement { width: 314px; display: flex; flex-direction: column; align-items: center; }
+.color-frame {
+    width: 250px; height: 250px; background: #858686;
+    display: flex; justify-content: center; align-items: center;
+}
+.color-display { width: 74%; height: 73%; background: #dedede; transition: background .4s; }
+.raw { margin-top: 10px; font-size: 13px; color: #666; text-align: center; }
+
+.values { width: 270px; margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.value-row { width: 100%; height: 40px; display: flex; align-items: center; gap: 8px; font-size: 26px; }
+.value-row .lbl { width: 78px; }
+.value-row .val { flex: 1; font-variant-numeric: tabular-nums; }
+
+.copy-btn {
+    width: 40px; height: 40px;
+    background: #dedede; border: none; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+}
+.copy-btn:hover:not(:disabled) { background: #c9c9c9; }
+.copy-icon { width: 27px; height: 27px; position: relative; }
+.copy-icon::before, .copy-icon::after {
+    content: ""; position: absolute;
+    width: 18px; height: 20px;
+    border: 2px solid black; border-radius: 3px;
+    background: inherit;
+}
+.copy-icon::before { top: 0; left: 7px; background: #dedede; }
+.copy-icon::after { top: 6px; left: 1px; background: #dedede; }
+.copy-btn:hover:not(:disabled) .copy-icon::before,
+.copy-btn:hover:not(:disabled) .copy-icon::after { background: #c9c9c9; }
+
+.copy-all, .save-btn {
+    background: #dedede; border: none; cursor: pointer; font-weight: 500;
+}
+.copy-all { margin-top: 14px; width: 270px; height: 40px; border-radius: 12px; font-size: 16px; }
+.save-btn { margin-top: 14px; width: 300px; height: 50px; border-radius: 16px; font-size: 18px; }
+.copy-all:hover:not(:disabled), .save-btn:hover:not(:disabled) { background: #c9c9c9; }
+
+/* knjižnica */
+#library { display: none; padding: 40px; min-height: calc(100vh - 85px); }
+#library h2 { font-size: 32px; margin-bottom: 25px; }
+#savedColors { display: flex; flex-direction: column; gap: 12px; max-width: 800px; }
+.empty-library { font-size: 20px; color: #666; padding: 20px 0; }
+.saved-color { display: flex; align-items: center; gap: 20px; padding: 15px; background: #eee; border-radius: 10px; }
+.saved-color .sample { width: 60px; height: 60px; flex: none; border: 1px solid #bbb; }
+.saved-color .info { font-size: 17px; }
+.saved-color .info small { display: block; margin-top: 4px; font-size: 13px; color: #555; line-height: 1.5; }
+.remove-btn {
+    margin-left: auto; padding: 12px 18px;
+    background: #858686; color: white; border: none; border-radius: 8px;
+    font-size: 15px; cursor: pointer;
+}
+.remove-btn:hover { background: #666; }
+.back-btn { margin-top: 20px; padding: 15px 25px; border: none; border-radius: 12px; background: #dedede; font-size: 18px; cursor: pointer; }
+
+/* obvestilo */
+#toast {
+    position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%);
+    background: #333; color: white; padding: 12px 20px; border-radius: 10px;
+    font-size: 16px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 2000;
+}
+#toast.show { opacity: 1; }
+
+/* manjši zasloni */
+@media (max-width: 1180px) {
+    header { height: auto; padding: 16px 20px; flex-direction: column; gap: 14px; }
+    nav { flex-wrap: wrap; justify-content: center; }
+    #statusBar { margin: 16px 20px 0; }
+    main { grid-template-columns: 1fr; padding: 20px; }
+    .modes { flex-direction: row; flex-wrap: wrap; gap: 10px; padding-top: 0; }
+    .mode, .mode.active, .mode:hover { width: calc(50% - 5px); height: 64px; border-radius: 15px; font-size: 24px; }
+    .measurement { margin: 0 auto; }
+    .graph-box { height: 340px; }
+    #library { padding: 20px; }
+    .saved-color { flex-wrap: wrap; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- uvodna stran -->
+<section id="firstPage">
+    <div class="welcome-content">
+        <h1>Pozdravljen!</h1>
+        <h2>Kalibriraj napravo in začni z merjenjem barv</h2>
+        <p class="welcome-hint">Senzor najprej postavi na belo površino, nato pritisni »Kalibriraj napravo«.</p>
+        <div class="welcome-buttons">
+            <button type="button" class="act-cal">Kalibriraj napravo</button>
+            <button type="button" class="act-meas">Izmeri barvo</button>
+        </div>
+        <button type="button" class="link-btn" id="skipWelcome">Nadaljuj na pregled</button>
+    </div>
+</section>
+
+<!-- zgornja vrstica -->
+<header>
+    <div class="logo">Arduino spektrofotometer</div>
+    <nav>
+        <button type="button" class="act-cal">Kalibriraj napravo</button>
+        <button type="button" class="act-meas">Izmeri barvo</button>
+        <button type="button" id="btnLib">Knjižnica meritev</button>
+        <span class="conn"><span class="dot" id="dot"></span><span id="connText">Preverjam …</span></span>
+    </nav>
+</header>
+
+<!-- glavna vsebina -->
+<div id="mainContent">
+    <div id="statusBar"></div>
+
+    <main>
+        <section class="modes">
+            <button class="mode active" data-mode="RGB">RGB</button>
+            <button class="mode" data-mode="CMYK">CMYK</button>
+            <button class="mode" data-mode="LAB">CIE L*a*b*</button>
+            <button class="mode" data-mode="XYZ">CIE XYZ</button>
+        </section>
+
+        <section class="graph-panel">
+            <h3 id="graphTitle"></h3>
+            <div class="graph-box"><canvas id="graph"></canvas></div>
+            <p id="graphNote"></p>
+        </section>
+
+        <section class="measurement">
+            <div class="color-frame"><div class="color-display" id="colorDisplay"></div></div>
+            <p class="raw" id="rawLine">Surovi podatki: –</p>
+            <div class="values" id="values"></div>
+            <button class="copy-all" id="copyAll" type="button">KOPIRAJ VSE</button>
+            <button class="save-btn" id="saveBtn" type="button">SHRANI V KNJIŽNICO</button>
+        </section>
+    </main>
+</div>
+
+<!-- knjižnica meritev -->
+<section id="library">
+    <h2>Knjižnica meritev</h2>
+    <div id="savedColors"></div>
+    <button class="back-btn" type="button" id="btnBack">NAZAJ</button>
+</section>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+let srv = null;        // zadnje stanje strežnika
+let mode = "RGB";
+let current = null;    // preračunana meritev
+let lastTime = 0;
+let chart = null;
+
+/* ================= pretvorbe barv ================= */
+// surove vrednosti / bela referenca = odbojnost (linearno) -> sRGB -> CMYK, XYZ (D65), L*a*b*
+function compute(raw, white) {
+    const lin = ["r", "g", "b"].map(k => clamp(raw[k] / Math.max(white[k], 1), 0, 1));
+    const enc = v => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+
+    const rgb = lin.map(v => Math.round(255 * enc(v)));
+    const hex = "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+
+    const [r, g, b] = rgb.map(v => v / 255);
+    const k = 1 - Math.max(r, g, b);
+    const cmyk = k >= 1 ? [0, 0, 0, 100]
+        : [(1 - r - k) / (1 - k), (1 - g - k) / (1 - k), (1 - b - k) / (1 - k), k].map(v => Math.round(v * 100));
+
+    const [R, G, B] = lin;
+    const X = 100 * (0.4124564 * R + 0.3575761 * G + 0.1804375 * B);
+    const Y = 100 * (0.2126729 * R + 0.7151522 * G + 0.0721750 * B);
+    const Z = 100 * (0.0193339 * R + 0.1191920 * G + 0.9503041 * B);
+
+    const f = t => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116;
+    const fx = f(X / 95.047), fy = f(Y / 100), fz = f(Z / 108.883);
+    const lab = [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+
+    const sum = X + Y + Z;
+    const xy = sum > 0 ? [X / sum, Y / sum] : null;
+
+    return { raw, rgb, hex, cmyk, xyz: [X, Y, Z], lab, xy };
+}
+
+/* ================= prikaz vrednosti ================= */
+const LABELS = { RGB: ["R", "G", "B", "HEX"], CMYK: ["C", "M", "Y", "K"], LAB: ["L*", "a*", "b*"], XYZ: ["X", "Y", "Z"] };
+
+function valuesFor(c, m) {
+    if (m === "RGB") return [...c.rgb.map(String), c.hex];
+    if (m === "CMYK") return c.cmyk.map(String);
+    if (m === "LAB") return c.lab.map(v => v.toFixed(2));
+    return c.xyz.map(v => v.toFixed(2));
+}
+
+function allText(c) {
+    return `RGB: ${c.rgb.join(", ")}\nHEX: ${c.hex}\nCMYK: ${c.cmyk.join(", ")}\n` +
+           `CIE L*a*b*: ${c.lab.map(v => v.toFixed(2)).join(", ")}\n` +
+           `CIE XYZ: ${c.xyz.map(v => v.toFixed(2)).join(", ")}`;
+}
+
+function renderValues() {
+    const box = $("values");
+    box.innerHTML = "";
+    const vals = current ? valuesFor(current, mode) : null;
+
+    LABELS[mode].forEach((label, i) => {
+        const row = document.createElement("div");
+        row.className = "value-row";
+
+        const l = document.createElement("span");
+        l.className = "lbl";
+        l.textContent = label + ":";
+
+        const v = document.createElement("span");
+        v.className = "val";
+        v.textContent = vals ? vals[i] + (mode === "CMYK" ? " %" : "") : "–";
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "copy-btn";
+        btn.title = "Kopiraj";
+        btn.disabled = !vals;
+        const icon = document.createElement("span");
+        icon.className = "copy-icon";
+        btn.appendChild(icon);
+        if (vals) btn.onclick = () => copyText(vals[i], "Kopirano: " + vals[i]);
+
+        row.append(l, v, btn);
+        box.appendChild(row);
+    });
+
+    $("copyAll").disabled = !current;
+    $("saveBtn").disabled = !current;
+}
+
+function renderColor() {
+    $("colorDisplay").style.background = current ? current.hex : "#dedede";
+    $("rawLine").textContent = current
+        ? `Surovi podatki: R ${current.raw.r} · G ${current.raw.g} · B ${current.raw.b} · C ${current.raw.c}`
+        : "Surovi podatki: –";
+}
+
+/* ================= grafi ================= */
+const LOCUS = [[0.1741,0.0050],[0.1733,0.0048],[0.1714,0.0051],[0.1644,0.0109],[0.1440,0.0297],
+    [0.1241,0.0578],[0.0913,0.1327],[0.0454,0.2950],[0.0082,0.5384],[0.0139,0.7502],[0.0743,0.8338],
+    [0.1547,0.8059],[0.2296,0.7543],[0.3016,0.6923],[0.3731,0.6245],[0.4441,0.5547],[0.5125,0.4866],
+    [0.5752,0.4242],[0.6270,0.3725],[0.6658,0.3340],[0.6915,0.3083],[0.7079,0.2920],[0.7190,0.2809],
+    [0.7260,0.2740],[0.7347,0.2653],[0.1741,0.0050]].map(([x, y]) => ({ x, y }));
+const GAMUT = [[0.64,0.33],[0.30,0.60],[0.15,0.06],[0.64,0.33]].map(([x, y]) => ({ x, y }));
+const zeroGrid = ctx => ctx.tick && ctx.tick.value === 0 ? "#444" : "#e2e2e2";
+
+function renderGraph() {
+    if (chart) { chart.destroy(); chart = null; }
+    const c = current;
+    const note = $("graphNote");
+    note.textContent = "";
+
+    if (typeof Chart === "undefined") {
+        $("graphTitle").textContent = "";
+        note.textContent = "Grafa ni mogoče naložiti (potrebna je internetna povezava).";
+        return;
+    }
+
+    const base = { responsive: true, maintainAspectRatio: false, animation: { duration: 250 }, plugins: { legend: { display: false } } };
+    const ctx = $("graph");
+
+    if (mode === "RGB") {
+        $("graphTitle").textContent = "RGB vrednosti (0–255)";
+        chart = new Chart(ctx, {
+            type: "bar",
+            data: { labels: ["R", "G", "B"], datasets: [{ data: c ? c.rgb : [0, 0, 0], backgroundColor: ["#e53935", "#43a047", "#1e88e5"], borderRadius: 6 }] },
+            options: { ...base, scales: { y: { min: 0, max: 255 } } }
+        });
+
+    } else if (mode === "CMYK") {
+        $("graphTitle").textContent = "CMYK (%)";
+        chart = new Chart(ctx, {
+            type: "bar",
+            data: { labels: ["C", "M", "Y", "K"], datasets: [{ data: c ? c.cmyk : [0, 0, 0, 0], backgroundColor: ["#00aeef", "#ec008c", "#ffd400", "#222222"], borderRadius: 6 }] },
+            options: { ...base, scales: { y: { min: 0, max: 100, ticks: { callback: v => v + " %" } } } }
+        });
+
+    } else if (mode === "LAB") {
+        $("graphTitle").textContent = "CIE L*a*b* – ravnina a*–b*";
+        note.textContent = c ? `L* = ${c.lab[0].toFixed(2)}` : "";
+        chart = new Chart(ctx, {
+            type: "scatter",
+            data: { datasets: [{
+                data: c ? [{ x: c.lab[1], y: c.lab[2] }] : [],
+                backgroundColor: c ? c.hex : "#999", borderColor: "#333", borderWidth: 2,
+                pointRadius: 10, pointHoverRadius: 12
+            }] },
+            options: { ...base, scales: {
+                x: { min: -120, max: 120, ticks: { stepSize: 40 }, grid: { color: zeroGrid }, title: { display: true, text: "a*  (zeleno ← → rdeče)" } },
+                y: { min: -120, max: 120, ticks: { stepSize: 40 }, grid: { color: zeroGrid }, title: { display: true, text: "b*  (modro ← → rumeno)" } }
+            } }
+        });
+
+    } else {
+        $("graphTitle").textContent = "CIE XYZ – kromatični diagram xy";
+        note.textContent = c && c.xy ? `x = ${c.xy[0].toFixed(4)},  y = ${c.xy[1].toFixed(4)}` : "";
+        chart = new Chart(ctx, {
+            type: "scatter",
+            data: { datasets: [
+                { data: LOCUS, showLine: true, borderColor: "#8a8a8a", borderWidth: 2, pointRadius: 0, pointHoverRadius: 0 },
+                { data: GAMUT, showLine: true, borderColor: "#bbb", borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 },
+                { data: [{ x: 0.3127, y: 0.3290 }], backgroundColor: "#777", pointRadius: 3, pointHoverRadius: 3 },
+                { data: c && c.xy ? [{ x: c.xy[0], y: c.xy[1] }] : [], backgroundColor: c ? c.hex : "#999", borderColor: "#333", borderWidth: 2, pointRadius: 10, pointHoverRadius: 12 }
+            ] },
+            options: { ...base,
+                plugins: { legend: { display: false }, tooltip: { filter: item => item.datasetIndex === 3 } },
+                scales: {
+                    x: { min: 0, max: 0.8, ticks: { stepSize: 0.1 }, title: { display: true, text: "x" } },
+                    y: { min: 0, max: 0.9, ticks: { stepSize: 0.1 }, title: { display: true, text: "y" } }
+                } }
+        });
+    }
+}
+
+function renderAll() { renderColor(); renderValues(); renderGraph(); }
+
+/* ================= izbira barvnega modela ================= */
+document.querySelectorAll(".mode").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode").forEach(m => m.classList.remove("active"));
+        btn.classList.add("active");
+        mode = btn.dataset.mode;
+        renderValues();
+        renderGraph();
+    });
+});
+
+/* ================= kopiranje ================= */
+function copyText(text, msg) {
+    const done = () => toast(msg || "Kopirano.");
+    const fallback = () => {          // za navaden http:// v lokalnem omrežju
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) { toast("Kopiranje ni uspelo."); }
+        ta.remove();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+}
+$("copyAll").onclick = () => current && copyText(allText(current), "Vse vrednosti so kopirane.");
+
+let toastTimer;
+function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+/* ================= ukazi napravi ================= */
+async function sendCommand(cmd) {
+    showView("main");
+    document.querySelectorAll(".act-cal, .act-meas").forEach(b => b.disabled = true);
+    try {
+        await fetch("/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cmd }) });
+    } catch (e) {}
+    refresh();
+}
+document.querySelectorAll(".act-cal").forEach(b => b.onclick = () => sendCommand("calibrate"));
+document.querySelectorAll(".act-meas").forEach(b => b.onclick = () => sendCommand("measure"));
+
+/* ================= stanje strežnika ================= */
+function setStatus(msg, err) {
+    const el = $("statusBar");
+    el.textContent = msg;
+    el.className = err ? "err" : "";
+}
+
+async function refresh() {
+    let s;
+    try { s = await (await fetch("/state", { cache: "no-store" })).json(); }
+    catch (e) { setStatus("Strežnik ni dosegljiv.", true); return; }
+    srv = s;
+
+    $("dot").className = "dot" + (s.online ? " on" : "");
+    $("connText").textContent = s.online ? "ESP32 povezan" : "ESP32 ni povezan";
+
+    const idle = !s.busy && s.online;
+    document.querySelectorAll(".act-cal").forEach(b => b.disabled = !idle);
+    document.querySelectorAll(".act-meas").forEach(b => b.disabled = !(idle && s.calibrated));
+
+    // nova meritev ali ponastavitev po kalibraciji
+    if (!s.latest) {
+        if (current || lastTime) { current = null; lastTime = 0; renderAll(); }
+    } else if (s.latest.time !== lastTime && s.white) {
+        lastTime = s.latest.time;
+        current = compute(s.latest, s.white);
+        renderAll();
+    }
+
+    // sporočilo
+    let msg, err = false;
+    if (s.error) { msg = s.error; err = true; }
+    else if (s.busy === "calibrate") msg = "Kalibriram … napravo drži na beli površini.";
+    else if (s.busy === "measure") msg = "Merim … drži napravo pri miru.";
+    else if (!s.online) { msg = "ESP32 ni povezan. Preveri napajanje in WiFi."; err = true; }
+    else if (!s.calibrated) msg = "Napravo postavi na belo površino in pritisni »Kalibriraj napravo«.";
+    else if (!s.latest) msg = "Naprava je kalibrirana. Senzor postavi na barvo in pritisni »Izmeri barvo«.";
+    else msg = "Zadnja meritev: " + new Date(s.latest.time).toLocaleTimeString("sl-SI");
+
+    if (s.white && !s.busy) {
+        const w = s.white;
+        if (Math.max(w.r, w.g, w.b, w.c) >= 65000) msg += "   ⚠ Senzor je nasičen – zmanjšaj osvetlitev.";
+        else if (Math.min(w.r, w.g, w.b) < 200) msg += "   ⚠ Na beli površini je premalo svetlobe.";
+    }
+    setStatus(msg, err);
+}
+
+/* ================= pogledi ================= */
+function showView(v) {
+    $("firstPage").style.display = v === "welcome" ? "flex" : "none";
+    $("mainContent").style.display = v === "main" ? "block" : "none";
+    $("library").style.display = v === "library" ? "block" : "none";
+}
+$("skipWelcome").onclick = () => showView("main");
+
+/* ================= knjižnica ================= */
+let savedMeasurements = [];
+try {
+    savedMeasurements = JSON.parse(localStorage.getItem("measurements")) || [];
+    if (!Array.isArray(savedMeasurements)) savedMeasurements = [];
+} catch (e) { savedMeasurements = []; }
+
+function persist() {
+    try { localStorage.setItem("measurements", JSON.stringify(savedMeasurements)); }
+    catch (e) { toast("Shranjevanje v brskalnik ni uspelo."); }
+}
+
+$("saveBtn").onclick = () => {
+    if (!current) { toast("Najprej izmeri barvo."); return; }
+    savedMeasurements.push({
+        color: current.hex,
+        rgb: current.rgb,
+        cmyk: current.cmyk,
+        lab: current.lab.map(v => +v.toFixed(2)),
+        xyz: current.xyz.map(v => +v.toFixed(2)),
+        date: new Date().toLocaleString("sl-SI")
+    });
+    persist();
+    toast("Meritev je bila shranjena v knjižnico.");
+};
+
+function showLibrary() {
+    showView("library");
+    const container = $("savedColors");
+    container.innerHTML = "";
+
+    if (savedMeasurements.length === 0) {
+        const p = document.createElement("p");
+        p.className = "empty-library";
+        p.textContent = "Ni shranjenih meritev.";
+        container.appendChild(p);
+        return;
+    }
+
+    savedMeasurements.forEach((item, index) => {
+        const div = document.createElement("div");
+        div.className = "saved-color";
+
+        const sample = document.createElement("div");
+        sample.className = "sample";
+        sample.style.backgroundColor = item.color || "#ffffff";
+
+        const info = document.createElement("div");
+        info.className = "info";
+        info.textContent = `${item.color || "Neznana barva"} – ${item.date || "Datum ni znan"}`;
+        if (item.rgb && item.cmyk && item.lab && item.xyz) {
+            const small = document.createElement("small");
+            small.textContent = `RGB ${item.rgb.join(", ")} · CMYK ${item.cmyk.join(", ")} · L*a*b* ${item.lab.join(", ")} · XYZ ${item.xyz.join(", ")}`;
+            info.appendChild(small);
+        }
+
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "remove-btn";
+        rm.textContent = "ODSTRANI";
+        rm.addEventListener("click", () => {
+            savedMeasurements.splice(index, 1);
+            persist();
+            showLibrary();
+        });
+
+        div.append(sample, info, rm);
+        container.appendChild(div);
+    });
+}
+$("btnLib").onclick = showLibrary;
+$("btnBack").onclick = () => showView("main");
+
+/* ================= zagon ================= */
+showView("welcome");
+renderAll();
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>
