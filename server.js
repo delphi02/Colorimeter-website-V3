@@ -88,7 +88,14 @@ http.createServer((req, res) => {
       error: state.error,
     });
   }
-
+  // Slika
+  if (req.url.split("?")[0] === "/color-wheel.png") {
+    return fs.readFile(path.join(__dirname, "color-wheel.png"), (err, img) => {
+      if (err) return send(res, 404, { error: "image not found" });
+      res.writeHead(200, { "Content-Type": "image/png" });
+      res.end(img);
+    });
+  }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   res.end(fs.readFileSync(path.join(__dirname, "index.html")));
 }).listen(PORT, () => console.log("Posluša na vratih " + PORT));
